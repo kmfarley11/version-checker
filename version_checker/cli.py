@@ -127,23 +127,26 @@ def main():
     LOG.setLevel(_log_name_to_level(args.log_level))
     LOG.debug(args)
 
-    # verify the runlocation has a git repo
-    repo = _get_repo(REPO_PATH)
-    config_file = CheckerPath(repo.working_tree_dir, CONFIG_FILE)
-    version_file = CheckerPath(repo.working_tree_dir, args.version_file)
-    files = [CheckerPath(repo.working_tree_dir, file) for file in args.files]
-
     if args.version:
         LOG.info("Version Checker Utility: 0.4.0")
-    elif args.example_config:
+        return
+    if args.example_config:
         LOG.info(
             "Here is an example config you could tailor, then paste into "
             ".bumpversion.cfg: \n%s",
             EXAMPLE_CONFIG,
         )
-    elif args.readme:
+        return
+    if args.readme:
         LOG.info("\n%s", README_CONTENTS)
-    elif args.install_hook:
+        return
+
+    repo = _get_repo(REPO_PATH)
+    config_file = CheckerPath(repo.working_tree_dir, CONFIG_FILE)
+    version_file = CheckerPath(repo.working_tree_dir, args.version_file)
+    files = [CheckerPath(repo.working_tree_dir, file) for file in args.files]
+
+    if args.install_hook:
         install_hook(args.install_hook)
     elif args.update:
         do_update(args.update)
