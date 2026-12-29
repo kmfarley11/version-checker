@@ -45,12 +45,26 @@ I cannot assert that search & replace are regex compatibile, I would strongly re
 - `search`: used by the checker and bumper to search for specific text other than the current_version
 - `replace`: used by the bumper only. the raw text to replace the `search` text
 
+### Choosing the comparison branch
+
+To compare against a different branch by default, add this optional section to
+`.bumpversion.cfg`.
+
+```ini
+[version_checker]
+base = origin/develop
+```
+
+Use `--base` (`-b`) to override `VERSION_BASE` and the project setting for a single
+check. `VERSION_BASE` takes precedence over the file. If no base is set, the
+checker tries `origin/main` and then `origin/master`.
 
 ## version_checker usage assuming a .bumpversion.cfg
 ```bash
 # to run manually
 version_checker -h
 VERSION_BASE=origin/non-main-branch version_checker
+version_checker -b origin/develop
 
 # to see an example .bumpversion.cfg
 version_checker --example-config
@@ -73,7 +87,7 @@ A few configurations can be modified by environment variables:
 
 Environment Variable | Default | Description
 ------------ | ------------- | -------------
-VERSION_BASE | origin/main or origin/master | The base branch/commit to check versions against
+VERSION_BASE | `[version_checker] base`, then origin/main or origin/master | The base branch or commit to compare against
 VERSION_HEAD | HEAD | The current commit to check versions on
 REPO_PATH | . | The path to the git repo
 VERSION_FILE | .bumpversion.cfg | The config file with version configs to parse

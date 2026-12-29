@@ -63,7 +63,7 @@ def get_base_commit(repo: Repo, base_input: str):
 
     Uses an inputted GitPython repo object (git.Repo) to retrieve the base commit
 
-    If base_input is None, attempts the possibilities listed in BASE_IF_NONE
+    If base_input is empty, attempts the possibilities listed in BASES_IF_NONE
         (origin/main & origin/master)
 
     Returns GitPython commit object if successful, errors if invalid
@@ -72,9 +72,12 @@ def get_base_commit(repo: Repo, base_input: str):
         return error('Invalid GitPython repo provided!')
 
     if base_input:
-        return repo.commit(base_input)
+        try:
+            return repo.commit(base_input)
+        except BadName:
+            return error(f'Unknown base ref: {base_input}', use_long_text=False)
 
-    LOG.info('No VERSION_BASE provided, trying: %s', ', '.join(BASES_IF_NONE))
+    LOG.info('No base configured, trying: %s', ', '.join(BASES_IF_NONE))
     for possible_base in BASES_IF_NONE:
         try:
             base_commit = repo.commit(possible_base)
@@ -82,7 +85,7 @@ def get_base_commit(repo: Repo, base_input: str):
             return base_commit
         except BadName:
             LOG.warning('%s not detected', possible_base)
-    return error('No VERSION_BASE provided, and default bases not valid!')
+    return error('No base configured, and default bases not valid!')
 
 
 def compare_versions(old_version_str: str, new_version_str: str, abort=False):
@@ -221,6 +224,12 @@ def get_bumpversion_config(config_file: CheckerPath, commit: Commit = None):
 
     returns parsed file, file regexes
     """
+    files, file_regexes, _ = get_bumpversion_config_with_base(config_file, commit)
+    return files, file_regexes
+
+
+def get_bumpversion_config_with_base(config_file: CheckerPath, commit: Commit = None):
+    """Read files, search patterns and the optional comparison base in one pass."""
     if commit is None and os.path.exists(config_file) and os.path.isfile(config_file):
         with open(config_file, "r", encoding="utf-8") as f:
             cfg_content = f.read()
@@ -228,7 +237,7 @@ def get_bumpversion_config(config_file: CheckerPath, commit: Commit = None):
         cfg_content = _get_commit_file(commit, config_file.repo_path)
     else:
         LOG.warning("Bumpversion configs not found, skipping...")
-        return [], []
+        return [], [], None
 
     def _warn_invalid():
         # generator to shorthand warn the user of an invalid config
@@ -237,7 +246,7 @@ def get_bumpversion_config(config_file: CheckerPath, commit: Commit = None):
         )
         LOG.warning("version_checker --example-config")
         LOG.warning("or see github.com/c4urself/bump2version for more details")
-        return [], []
+        return [], [], None
 
     cfg = configparser.ConfigParser()
 
@@ -250,13 +259,16 @@ def get_bumpversion_config(config_file: CheckerPath, commit: Commit = None):
         error(f"A duplicate option was detected in the bumpversion cfg {config_file}. "
               "If this is the result of a merge conflict, see 'version_checker --merge' "
               "and options therein!")
+        return [], [], None
 
     if not cfg.has_section("bumpversion") or not cfg.has_option(
         "bumpversion", "current_version"
     ):
         return _warn_invalid()
 
-    return _parse_bumpversion_config(cfg, config_file)
+    files, file_regexes = _parse_bumpversion_config(cfg, config_file)
+    base = cfg.get("version_checker", "base", raw=True, fallback=None) or None
+    return files, file_regexes, base
 
 
 def search_commit_file(git_commit: Commit, fpath: str, search_regex: str, abort=True):
