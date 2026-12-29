@@ -68,6 +68,31 @@ bump2version --help
 version_checker --merge
 ```
 
+## Using pre-commit
+
+If you use [pre-commit](https://pre-commit.com/), you can let it manage the
+pre-push hook instead of running `version_checker -i pre-push`. The checker
+compares committed versions at `HEAD` with the base branch, so it runs before
+you push, after your version changes have been committed.
+
+Add this entry to the `repos` list in `.pre-commit-config.yaml`. Replace
+`<revision>` with a tag or commit SHA that includes the hook.
+
+```yaml
+repos:
+  - repo: https://github.com/kmfarley11/version-checker
+    rev: <revision>
+    hooks:
+      - id: version-checker
+```
+
+With Python 3.11+ and pre-commit 3.2.0+, install the hook and try it manually:
+
+```bash
+pre-commit install --hook-type pre-push
+pre-commit run version-checker --hook-stage pre-push --all-files
+```
+
 ## environment variables
 A few configurations can be modified by environment variables:
 
