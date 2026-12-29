@@ -6,7 +6,9 @@ Contains common public-exposed functions for cli to use etc.
 import configparser
 import logging
 import os
+from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -41,12 +43,12 @@ class CheckerPath:
     @property
     def cwd_path(self):
         """The path relative to the cwd of the given file"""
-        return os.path.relpath(self._abs_path, os.getcwd())
+        return Path(os.path.relpath(self._abs_path, os.getcwd())).as_posix()
 
     @property
     def repo_path(self):
-        """The path relative to the root of the repo of the given file"""
-        return os.path.relpath(self._abs_path, self._repo_root_path)
+        """Git tree paths use forward slashes even on Windows."""
+        return Path(os.path.relpath(self._abs_path, self._repo_root_path)).as_posix()
 
     def __fspath__(self):
         return self._abs_path
@@ -154,7 +156,7 @@ def do_check(
     version_file = files.pop(0)
     version_regex = file_regexes.pop(0)
 
-    cwd_repo_path = os.path.relpath(os.getcwd(), current_commit.repo.working_tree_dir)
+    cwd_repo_path = CheckerPath(current_commit.repo.working_tree_dir, ".").repo_path
     LOG.info('Checking for changes within path %s/', cwd_repo_path)
     scoped_diff = base_commit.diff(current_commit, cwd_repo_path)
     if len(scoped_diff) == 0:
@@ -195,11 +197,8 @@ def do_update(version_part: str, options='--allow-dirty'):
     LOG.info(subprocess.check_output(cmd, shell=True).decode())
 
 
-def install_hook(hook):
-    '''Symlink version_checker as a git-hook
-
-    Verifies it has been installed & symlinks the binpath to a githook
-    '''
+def install_hook(hook, git_dir=".git"):
+    """Install a hook for the version_checker executable on PATH."""
     LOG.info('verifying version_checker is installed...!')
 
     prog_path = shutil.which('version_checker')
@@ -207,13 +206,20 @@ def install_hook(hook):
         error('Issue getting version_checker bin path, is it installed?!', use_long_text=False)
         return
 
-    hook_path = os.path.abspath(os.path.join('.', '.git', 'hooks', hook))
+    hook_path = os.path.abspath(os.path.join(git_dir, 'hooks', hook))
     if os.path.exists(hook_path) or os.path.islink(hook_path):
         error(f'Git hook "{hook_path}" already exists!\n\tRemove the existing hook '
                 'and re-try if further action is desired.', use_long_text=False)
+        return
+
+    if os.name == "nt":
+        # Git for Windows runs shell hooks without requiring symlink privileges.
+        executable = shlex.quote(Path(prog_path).resolve().as_posix())
+        with open(hook_path, "x", encoding="utf-8", newline="\n") as script:
+            script.write(f'#!/bin/sh\nexec {executable} "$@"\n')
     else:
         os.symlink(prog_path, hook_path)
-        ok(f'"{prog_path}", installed to "{hook_path}"')
+    ok(f'"{prog_path}", installed to "{hook_path}"')
 
 
 def get_bumpversion_config(config_file: CheckerPath, commit: Commit = None):

@@ -144,7 +144,7 @@ def main():
     elif args.readme:
         LOG.info("\n%s", README_CONTENTS)
     elif args.install_hook:
-        install_hook(args.install_hook)
+        install_hook(args.install_hook, repo.common_dir)
     elif args.update:
         do_update(args.update)
     elif args.merge:

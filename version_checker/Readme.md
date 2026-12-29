@@ -68,6 +68,10 @@ bump2version --help
 version_checker --merge
 ```
 
+On Git for Windows, `version_checker -i pre-push` writes a shell script that
+runs the installed `version_checker.exe`. It does not require permission to
+create symbolic links. The installer leaves any existing hook in place.
+
 ## environment variables
 A few configurations can be modified by environment variables:
 
