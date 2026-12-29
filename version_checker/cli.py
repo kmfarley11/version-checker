@@ -39,6 +39,7 @@ from version_checker.utils import (
     do_update,
     install_hook,
     get_bumpversion_config,
+    get_bumpversion_config_with_base,
     resolve_files_to_regexes_mismatch,
 )
 
@@ -106,7 +107,8 @@ def main():
        help='Set the log level for the application')
 
     _a('--base', '-b', type=str, default=BASE,
-       help='Branch in version control to check against. Tries origin/main & origin/master if None')
+       help='Git ref to compare against. Defaults to VERSION_BASE, then [version_checker] '
+            'base in .bumpversion.cfg, then origin/main or origin/master.')
     _a('--current', '-c', type=str, default=CURRENT,
        help='Git tag/branch/hash to verify')
     _a('--version-file', '-v', type=str, default=VERSION_FILE,
@@ -163,11 +165,11 @@ def main():
 
         do_merge(current_commit, files, file_regexes, merge_strategy)
     else:
-        base_commit = get_base_commit(repo, args.base)
-        current_commit = repo.commit(args.current)
-        bumpversion_files, bumpversion_file_regexes = get_bumpversion_config(
-            config_file
+        bumpversion_files, bumpversion_file_regexes, config_base = (
+            get_bumpversion_config_with_base(config_file)
         )
+        base_commit = get_base_commit(repo, args.base or config_base)
+        current_commit = repo.commit(args.current)
 
         files = [version_file] + (files or bumpversion_files)
         file_regexes = [args.version_regex] + (
