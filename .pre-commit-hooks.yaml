@@ -1,0 +1,9 @@
+- id: version-checker
+  name: Check project versions
+  description: Check that versions are in sync and have increased from the base commit.
+  entry: version_checker
+  language: python
+  minimum_pre_commit_version: '3.2.0'
+  stages: [pre-push]
+  pass_filenames: false
+  always_run: true
