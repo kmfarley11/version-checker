@@ -10,11 +10,18 @@ Versions specified in .bumpversion.cfg are compared to those hosted in a baselin
 Also auto-resolve version-related merge conflicts.
 
 ## User install
+Use Python 3.11 or newer. Start in the directory containing the wheel.
+
 ```bash
-sudo apt install python3 python3-pip
-python3 -m pip install version_checker-0.4.0-py3-none-any.whl
+sudo apt install python3 python3-venv python3-pip
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install base_version_checker-0.4.0-py3-none-any.whl
 version_checker -h
 ```
+
+Activating the environment puts `version_checker` on your `PATH` for the current shell.
+In a new shell, run `. .venv/bin/activate` again from the same directory.
 
 ## Dev install
 ```bash
