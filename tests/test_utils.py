@@ -10,6 +10,7 @@ Pytests for the public functions of the version_checker code
 """
 
 import os
+import shlex
 import mock
 import pytest
 
@@ -84,6 +85,25 @@ def test_checker_path():
     assert path.abs_path == os.path.abspath("version_checker/__init__.py")
     assert path.cwd_path == "version_checker/__init__.py"
     assert path.repo_path == "version_checker/__init__.py"
+
+
+def test_nested_config_from_git_tree(tmp_path, monkeypatch):
+    folder = tmp_path / "project" / "package"
+    folder.mkdir(parents=True)
+    config = folder / ".bumpversion.cfg"
+    config.write_text(
+        "[bumpversion]\ncurrent_version = 1.2.3\n[bumpversion:file:version.txt]\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(folder)
+    with git.Repo.init(tmp_path) as repo:
+        repo.index.add(["project/package/.bumpversion.cfg"])
+        commit = repo.index.commit("Add nested config")
+        path = vc_utils.CheckerPath(repo.working_tree_dir, config)
+        files, regexes = vc_utils.get_bumpversion_config(path, commit=commit)
+
+    assert [file.repo_path for file in files] == ["project/package/version.txt"]
+    assert regexes == ["1.2.3"]
 
 # endregion
 
@@ -318,6 +338,23 @@ def test_install_hook_creates_link_if_dne(mocker):
 
     patched_err.assert_not_called()
     patched_os.symlink.assert_called_once()
+
+
+def test_install_windows_hook_without_symlink(tmp_path, mocker):
+    hooks = tmp_path / ".git" / "hooks"
+    hooks.mkdir(parents=True)
+    program = tmp_path / "user's tools" / "version_checker.exe"
+    mocker.patch.object(vc_utils.shutil, "which", return_value=str(program))
+    windows = mocker.patch.object(vc_utils, "os", wraps=os)
+    windows.name = "nt"
+
+    vc_utils.install_hook("pre-push", str(tmp_path / ".git"))
+
+    script = (hooks / "pre-push").read_bytes()
+    assert script.startswith(b"#!/bin/sh\n")
+    assert b"\r" not in script
+    assert shlex.split(script.decode().splitlines()[1]) == ["exec", program.as_posix(), "$@"]
+    windows.symlink.assert_not_called()
 
 
 # endregion
